@@ -66,5 +66,8 @@ bash tests/context-check.test.sh
 bash tests/relay.test.sh
 ```
 
+## Support
+lowflame is free and stays free. If it saves you tokens, you can support my work (lowflame, my game Lumenhollow and more) on [Patreon](https://www.patreon.com/c/cpprograming).
+
 ## License
 MIT
