@@ -1,0 +1,8 @@
+{
+  "name": "lowflame",
+  "owner": { "name": "Pimvori" },
+  "description": "lowflame: spend fewer tokens per Claude Code session without forgetting anything",
+  "plugins": [
+    { "name": "lowflame", "source": "./", "description": "Lean Claude Code sessions: tiny session start, saved project state, /checkpoint before /clear" }
+  ]
+}

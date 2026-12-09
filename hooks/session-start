@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# SessionStart: short working rules + project state (.claude/STATE.md, max 40 lines).
+# Bash builtins only: hooks can start with a broken PATH, and forks are slow under Git Bash.
+
+printf '%s\n' \
+  '# lowflame – working rules' \
+  "- Be brief. Reply in the user's language, no preamble, no recap." \
+  "- Read before acting (grep, targeted line ranges); ask only what the code and STATE.md can't answer." \
+  '- Smallest complete change. No abstraction, option or file "for later".' \
+  '- No ceremony: no design docs, plans or subagents unless the user asks.' \
+  '- Keep large output (logs, long files, searches) out of context; show only the result.' \
+  '- Read whole files only when needed; never re-read what is already in context.' \
+  '- After finishing a piece of work, suggest "/checkpoint, then /clear".'
+
+state="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/STATE.md"
+[ -f "$state" ] || exit 0
+
+printf '\n%s\n' '# Project state (.claude/STATE.md)'
+n=0
+while IFS= read -r line || [ -n "$line" ]; do
+  if [ "$n" -ge 40 ]; then
+    printf '%s\n' '… (truncated, run /checkpoint to tidy up)'
+    break
+  fi
+  printf '%s\n' "${line%$'\r'}"
+  n=$((n + 1))
+done < "$state"
+exit 0
