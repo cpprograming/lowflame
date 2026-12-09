@@ -1,6 +1,6 @@
 {
   "name": "lowflame",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lean Claude Code sessions: tiny session start, saved project state, /checkpoint before /clear",
   "author": { "name": "Pimvori" },
   "license": "MIT",
