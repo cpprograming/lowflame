@@ -4,7 +4,7 @@ A tiny Claude Code plugin for people who keep running out of tokens.
 
 Every session starts with just seven short working rules and your project state from `.claude/STATE.md` (about 300–500 tokens). Run `/checkpoint` to save where you are, then `/clear`: the next session picks up the state automatically. Sessions stay short, and Claude still remembers what matters.
 
-No MCP server, no dependencies: one bash hook and one slash command.
+No MCP server, no dependencies: two bash hooks and one slash command.
 
 ## Install
 ```
@@ -20,6 +20,14 @@ Works on macOS, Linux and Windows. On Windows the hook uses Git Bash, which Clau
 
 Durable facts (paths, names, preferences) belong in your project's `CLAUDE.md` or in memory, not in the state file.
 
+## Context warning
+lowflame stays silent until your conversation gets big. Once the context passes 80,000 tokens, each prompt shows one line: `lowflame: context is ~95k tokens. Run /checkpoint, then /clear.` The state file is also reloaded after an automatic compaction.
+
+Change the threshold with the environment variable `LOWFLAME_WARN_TOKENS`, for example in `~/.claude/settings.json`:
+```json
+{ "env": { "LOWFLAME_WARN_TOKENS": "60000" } }
+```
+
 ## What else eats your tokens
 - **Long sessions.** Every message re-reads the whole conversation. That is what `/checkpoint` + `/clear` fixes.
 - **Plugins, skills and connectors you don't use.** Each one sits in the context of every session, used or not. Check `claude plugin list`, and turn off unused ones in claude.ai under Settings → Plugins / Connectors.
@@ -32,6 +40,7 @@ The rules live at the top of `hooks/session-start`. Keep them short: they load i
 ## Test
 ```
 bash tests/session-start.test.sh
+bash tests/context-check.test.sh
 ```
 
 ## License
