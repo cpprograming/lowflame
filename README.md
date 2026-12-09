@@ -20,12 +20,18 @@ Works on macOS, Linux and Windows. On Windows the hook uses Git Bash, which Clau
 
 Durable facts (paths, names, preferences) belong in your project's `CLAUDE.md` or in memory, not in the state file.
 
-## Context warning
-lowflame stays silent until your conversation gets big. Once the context passes 80,000 tokens, each prompt shows one line: `lowflame: context is ~95k tokens. Run /checkpoint, then /clear.` The state file is also reloaded after an automatic compaction.
+## Context warning and automatic state save
+lowflame stays silent until your conversation gets big. Once the context passes 80,000 tokens, it tells Claude to rewrite `.claude/STATE.md` before answering, so you don't need `/checkpoint` (useful in the Claude desktop app, where `/checkpoint` isn't available). You see one line: `lowflame: context is ~95k tokens. Saving state to .claude/STATE.md, then type /clear.` After that, each prompt reminds you to `/clear`; once the context has grown by another 20,000 tokens, the state is saved again so it stays current.
 
-Change the threshold with the environment variable `LOWFLAME_WARN_TOKENS`, for example in `~/.claude/settings.json`:
+Then just type `/clear`: the next session loads the state automatically. The state file is also reloaded after an automatic compaction.
+
+**What lowflame can't do:** a plugin or hook cannot run `/clear` or reset the conversation itself; Claude Code offers no hook for that. Typing `/clear` stays your job. For a fully automatic reset, let Claude Code compact earlier instead, e.g. `"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "50"` in `env` (a compaction summarizes rather than clears, so it saves less than `/clear`).
+
+Claude Code treats files under `.claude/` as sensitive: depending on your permission mode you may be asked once to allow the write. In `claude -p` with `acceptEdits` the write is refused; auto mode allows it.
+
+Change the thresholds with environment variables, for example in `~/.claude/settings.json`:
 ```json
-{ "env": { "LOWFLAME_WARN_TOKENS": "60000" } }
+{ "env": { "LOWFLAME_WARN_TOKENS": "60000", "LOWFLAME_RESAVE_TOKENS": "20000" } }
 ```
 
 ## Relay: long task lists in fresh sessions
@@ -42,7 +48,7 @@ For each open task `- [ ]` the relay starts a fresh session with the task and `.
 
 Everything after the file name goes to `claude` (e.g. `--model sonnet`, `--permission-mode acceptEdits`). `claude -p` cannot ask for permission, so allow what the tasks need, e.g. `--allowedTools "Bash(npm test:*)"`. The relay runs in a terminal, not inside a Claude session; in the desktop app, use its terminal panel.
 
-Note: `/checkpoint` is not available in the Claude desktop app; there, ask Claude to rewrite `.claude/STATE.md` in the same format.
+Note: `/checkpoint` is not available in the Claude desktop app; there, the automatic save above does the job, or ask Claude to rewrite `.claude/STATE.md` in the same format.
 
 ## What else eats your tokens
 - **Long sessions.** Every message re-reads the whole conversation. That is what `/checkpoint` + `/clear` fixes.

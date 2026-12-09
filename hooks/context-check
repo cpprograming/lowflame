@@ -1,19 +1,36 @@
 #!/usr/bin/env bash
-# UserPromptSubmit: silent until the context passes LOWFLAME_WARN_TOKENS (default 80000),
-# then one line asking for /checkpoint + /clear. Never blocks the prompt.
+# UserPromptSubmit: silent until the context passes LOWFLAME_WARN_TOKENS (default 80000).
+# Then Claude is told to rewrite .claude/STATE.md before answering (no /checkpoint needed),
+# and again each time the context grew by another LOWFLAME_RESAVE_TOKENS (default 20000).
+# In between, one line reminds the user to /clear. Hooks cannot run /clear themselves.
+# Never blocks the prompt.
 
 limit="${LOWFLAME_WARN_TOKENS:-80000}"
+step="${LOWFLAME_RESAVE_TOKENS:-20000}"
 IFS= read -r -d '' input
 [[ $input =~ \"transcript_path\"[[:space:]]*:[[:space:]]*\"([^\"]+)\" ]] || exit 0
 path="${BASH_REMATCH[1]//\\\\/\\}"
 [ -f "$path" ] || exit 0
+session=x
+[[ $input =~ \"session_id\"[[:space:]]*:[[:space:]]*\"([A-Za-z0-9_-]+)\" ]] && session="${BASH_REMATCH[1]}"
 
 # Context size = input + cache writes + cache reads of the last assistant turn.
 last="$(tail -n 200 "$path" 2>/dev/null | grep -o '"input_tokens":[0-9]*,"cache_creation_input_tokens":[0-9]*,"cache_read_input_tokens":[0-9]*' | tail -n 1)"
 [[ $last =~ ([0-9]+),.*:([0-9]+),.*:([0-9]+)$ ]] || exit 0
 total=$(( BASH_REMATCH[1] + BASH_REMATCH[2] + BASH_REMATCH[3] ))
 [ "$total" -ge "$limit" ] || exit 0
-
 k=$(( (total + 500) / 1000 ))
-printf '{"systemMessage":"lowflame: context is ~%sk tokens. Run /checkpoint, then /clear.","hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"lowflame: context is ~%sk tokens. Answer, then suggest /checkpoint and /clear in one line."}}\n' "$k" "$k"
+
+# Remember per session at which size the state was last saved.
+mark="${TMPDIR:-/tmp}/lowflame-saved-$session"
+saved=0
+[ -f "$mark" ] && read -r saved < "$mark"
+[[ $saved =~ ^[0-9]+$ ]] || saved=0
+
+if [ "$saved" -eq 0 ] || [ "$total" -ge $(( saved + step )) ]; then
+  printf '%s\n' "$total" > "$mark"
+  printf '{"systemMessage":"lowflame: context is ~%sk tokens. Saving state to .claude/STATE.md, then type /clear.","hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"lowflame: context is ~%sk tokens. Before answering, rewrite .claude/STATE.md in the project (do not append; at most 30 lines; in the language the user works in) with exactly these sections: ## Goal, ## Decisions, ## Open, ## Next step. Keep only what a new session needs to continue, including the current request. Then answer the prompt and end with one line: State saved to .claude/STATE.md, type /clear to start fresh."}}\n' "$k" "$k"
+else
+  printf '{"systemMessage":"lowflame: context is ~%sk tokens. State was saved at ~%sk, type /clear.","hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"lowflame: context is ~%sk tokens. Answer, then suggest /clear in one line."}}\n' "$k" "$(( (saved + 500) / 1000 ))" "$k"
+fi
 exit 0
