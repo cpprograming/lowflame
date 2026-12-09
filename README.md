@@ -4,7 +4,7 @@ A tiny Claude Code plugin for people who keep running out of tokens.
 
 Every session starts with just seven short working rules and your project state from `.claude/STATE.md` (about 300–500 tokens). Run `/checkpoint` to save where you are, then `/clear`: the next session picks up the state automatically. Sessions stay short, and Claude still remembers what matters.
 
-No MCP server, no dependencies: two bash hooks and one slash command.
+No MCP server, no dependencies: two bash hooks, one slash command and one bash script.
 
 ## Install
 ```
@@ -28,6 +28,22 @@ Change the threshold with the environment variable `LOWFLAME_WARN_TOKENS`, for e
 { "env": { "LOWFLAME_WARN_TOKENS": "60000" } }
 ```
 
+## Relay: long task lists in fresh sessions
+A long to-do list in one session gets more expensive with every step. The relay runs each task in its own fresh `claude -p` session instead. Write a `TASKS.md` in your project root:
+```
+- [ ] Add a pause menu
+- [ ] Write tests for the pause menu
+```
+Then run, in a terminal in the project root:
+```
+bash "$(ls -d ~/.claude/plugins/cache/lowflame/lowflame/*/ | sort -V | tail -n 1)bin/lowflame-relay" TASKS.md --permission-mode acceptEdits
+```
+For each open task `- [ ]` the relay starts a fresh session with the task and `.claude/STATE.md`, waits for it, and ticks it off (`- [x]`). Each session prints an updated state, which the relay saves to `.claude/STATE.md` for the next one. If a task fails, it becomes `- [!] … (failed: reason)` and the relay stops. Full session output goes to `.claude/relay.log`; the terminal shows one line per task.
+
+Everything after the file name goes to `claude` (e.g. `--model sonnet`, `--permission-mode acceptEdits`). `claude -p` cannot ask for permission, so allow what the tasks need, e.g. `--allowedTools "Bash(npm test:*)"`. The relay runs in a terminal, not inside a Claude session; in the desktop app, use its terminal panel.
+
+Note: `/checkpoint` is not available in the Claude desktop app; there, ask Claude to rewrite `.claude/STATE.md` in the same format.
+
 ## What else eats your tokens
 - **Long sessions.** Every message re-reads the whole conversation. That is what `/checkpoint` + `/clear` fixes.
 - **Plugins, skills and connectors you don't use.** Each one sits in the context of every session, used or not. Check `claude plugin list`, and turn off unused ones in claude.ai under Settings → Plugins / Connectors.
@@ -41,6 +57,7 @@ The rules live at the top of `hooks/session-start`. Keep them short: they load i
 ```
 bash tests/session-start.test.sh
 bash tests/context-check.test.sh
+bash tests/relay.test.sh
 ```
 
 ## License
