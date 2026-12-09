@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# lowflame relay: work through a task list, one fresh `claude -p` session per open task.
+# Usage (in the project root): lowflame-relay [TASKS.md] [extra claude args...]
+# Open task: "- [ ] ...". Done: "- [x] ...". On failure the task becomes "- [!] ... (failed: reason)"
+# and the relay stops. Each session gets .claude/STATE.md and prints an updated state, which the
+# relay saves for the next one. Full session output goes to .claude/relay.log.
+
+file="${1:-TASKS.md}"; shift
+[ -f "$file" ] || { echo "lowflame-relay: $file not found" >&2; exit 2; }
+claude="${LOWFLAME_CLAUDE:-claude}"
+mkdir -p .claude
+log=".claude/relay.log"
+
+# Pure bash so CRLF files stay CRLF.
+next_open() {
+  local l
+  while IFS= read -r l || [ -n "$l" ]; do
+    [[ $l =~ ^[[:space:]]*-\ \[\ \]\  ]] && { printf '%s' "$l"; return 0; }
+  done < "$file"
+  return 1
+}
+# Replace the first line equal to $1 with $2.
+mark() {
+  local l d=''
+  while IFS= read -r l || [ -n "$l" ]; do
+    if [ -z "$d" ] && [ "$l" = "$1" ]; then printf '%s\n' "$2"; d=1; else printf '%s\n' "$l"; fi
+  done < "$file" > "$file.tmp" && mv "$file.tmp" "$file"
+}
+
+n=0
+while line="$(next_open)"; do
+  cr=''; [[ $line == *$'\r' ]] && cr=$'\r'
+  base="${line%$'\r'}"
+  task="${base#*- \[ \] }"
+  echo "→ $task"
+  state="$(cat .claude/STATE.md 2>/dev/null)"
+  prompt="You are one leg of a relay working through $file. Do only this task, completely:
+
+$task
+
+Current project state (.claude/STATE.md):
+${state:-(none yet)}
+
+Do not edit $file or .claude/STATE.md. When you are finished, print the updated project state (sections Goal, Decisions, Open, Next step; at most 30 lines) between a line \"<<<STATE\" and a line \"STATE>>>\", so the next session can continue.
+End your reply with exactly one last line: \"RELAY: done\" or \"RELAY: failed <short reason>\"."
+
+  printf '\n===== %s | %s\n' "$(date '+%F %T')" "$task" >> "$log"
+  out="$("$claude" -p "$prompt" "$@" 2>&1)"; code=$?
+  printf '%s\n' "$out" >> "$log"
+  last="$(printf '%s\n' "$out" | grep -E 'RELAY: (done|failed)' | tail -n 1)"
+  last="${last%$'\r'}"
+  # Hand the baton on: the relay writes the state (sessions in -p mode may not write .claude/).
+  new="$(printf '%s\n' "$out" | sed -n '/^<<<STATE/,/^STATE>>>/{//!p;}')"
+  [ -n "$new" ] && printf '%s\n' "$new" > .claude/STATE.md
+
+  if [ $code -eq 0 ] && [[ $last == *'RELAY: done'* ]]; then
+    mark "$line" "${base/- \[ \] /- [x] }$cr"
+    n=$((n + 1))
+  else
+    reason="${last#*RELAY: failed }"
+    [[ $last == *'RELAY: failed'* ]] || reason="exit $code, no RELAY line"
+    mark "$line" "${base/- \[ \] /- [!] } (failed: $reason)$cr"
+    echo "✗ failed: $reason (see $log)"
+    echo "lowflame-relay: $n done, stopped."
+    exit 1
+  fi
+done
+echo "lowflame-relay: $n done, no open tasks left."
