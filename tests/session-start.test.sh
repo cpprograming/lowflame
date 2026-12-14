@@ -43,5 +43,26 @@ write_state $(for i in $(seq 40); do printf 'x%.0s' $(seq 40); echo; done)
 out="$(bash "$hook")"
 check "size < 2500 (${#out})" '[ ${#out} -lt 2500 ]'
 
+other="${TMPDIR:-/tmp}/lowflame other"
+rm -rf "$other"; mkdir -p "$other/.claude"
+export CLAUDE_PROJECT_DIR="$dir"
+write_state 'start state'
+touch -d '2001-01-01' "$dir/.claude/STATE.md"
+printf 'other state\n' > "$other/.claude/STATE.md"
+printf '%s\n' "$other/.claude/STATE.md" > "$dir/.claude/lowflame-state-path"
+out="$(bash "$hook")"
+check 'pointer: newer other state wins' '[[ $out == *"other state"* && $out != *"start state"* ]]'
+check 'pointer: names other project' '[[ $out == *"$other"* && $out == *IMPORTANT* ]]'
+touch -d '2001-01-01' "$other/.claude/STATE.md"; touch "$dir/.claude/STATE.md"
+out="$(bash "$hook")"
+check 'pointer: older other state ignored' '[[ $out == *"start state"* && $out != *IMPORTANT* ]]'
+rm -f "$dir/.claude/STATE.md"
+out="$(bash "$hook")"
+check 'pointer: used when start has no state' '[[ $out == *"other state"* ]]'
+printf '%s\n' "$other/missing.md" > "$dir/.claude/lowflame-state-path"
+out="$(bash "$hook")"; code=$?
+check 'pointer: missing target ignored' '[ $code -eq 0 ] && [[ $out != *"Project state"* ]]'
+rm -rf "$other"
+
 rm -rf "$dir"
 if [ $fails -gt 0 ]; then echo "$fails FAIL"; exit 1; else echo 'all ok'; fi

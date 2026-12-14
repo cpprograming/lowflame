@@ -12,10 +12,30 @@ printf '%s\n' \
   '- Read whole files only when needed; never re-read what is already in context.' \
   '- After finishing a piece of work, suggest "/checkpoint, then /clear".'
 
-state="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/STATE.md"
+start="${CLAUDE_PROJECT_DIR:-$PWD}"
+state="$start/.claude/STATE.md"
+# /checkpoint in another folder leaves a pointer here (.claude/lowflame-state-path).
+# Use it if that state exists and is newer than the start folder's own.
+other=''
+if [ -f "$start/.claude/lowflame-state-path" ]; then
+  IFS= read -r other < "$start/.claude/lowflame-state-path"
+  other="${other%$'\r'}"
+  if [ -f "$other" ] && { [ ! -f "$state" ] || [ "$other" -nt "$state" ]; }; then
+    state="$other"
+  else
+    other=''
+  fi
+fi
 [ -f "$state" ] || exit 0
 
-printf '\n%s\n' '# Project state (.claude/STATE.md)'
+if [ -n "$other" ]; then
+  proj="${other%/.claude/STATE.md}"
+  proj="${proj%\\.claude\\STATE.md}"
+  printf '\n%s\n' "# Project state ($other)"
+  printf '%s\n' "IMPORTANT: the last checkpoint was for the project in $proj, not the start folder $start. Continue work there (absolute paths)."
+else
+  printf '\n%s\n' '# Project state (.claude/STATE.md)'
+fi
 n=0
 while IFS= read -r line || [ -n "$line" ]; do
   if [ "$n" -ge 40 ]; then
