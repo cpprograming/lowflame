@@ -10,6 +10,6 @@ description: Save the project state to .claude/STATE.md so you can /clear withou
 
 Write it in the language the user works in. Keep only what a new session needs to continue: no history, no finished items, no code snippets. Remove finished items from "Open". Durable facts (paths, names, preferences) belong in CLAUDE.md or memory, not here.
 
-If that project is not the start folder, also write its STATE.md's absolute path as the only line of `.claude/lowflame-state-path` in the start folder, so the state is found again after `/clear`. If it is the start folder, delete that file if it exists.
+Then point this session at it, so the right state comes back after `/clear` even when other sessions share the start folder: get the session id with `echo "${CLAUDE_CODE_HOST_SESSION_ID:-$CLAUDE_PID}"` and write that STATE.md's absolute path as the only line of `.claude/lowflame/session-<id>` in the start folder (create the folder). Skip this if the id is empty.
 
 Then reply with exactly one line: "State saved. Now run `/clear`."

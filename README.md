@@ -15,7 +15,7 @@ Works on macOS, Linux and Windows. On Windows the hook uses Git Bash, which Clau
 
 ## How to use it
 1. Work as usual.
-2. When a piece of work is done: `/checkpoint`. Claude rewrites `.claude/STATE.md` in at most 30 lines: Goal, Decisions, Open, Next step.
+2. When a piece of work is done: `/checkpoint`. Claude rewrites `.claude/STATE.md` in at most 30 lines: Goal, Decisions, Open, Next step. If you work on another project from the same folder, or several sessions share one folder, each session also gets its own pointer (`.claude/lowflame/session-<id>`), so after `/clear` it continues its own project, not the one another session saved last.
 3. `/clear`. The next session loads the state automatically (capped at 40 lines).
 
 Durable facts (paths, names, preferences) belong in your project's `CLAUDE.md` or in memory, not in the state file.
