@@ -12,10 +12,28 @@ printf '%s\n' \
   '- Read whole files only when needed; never re-read what is already in context.' \
   '- After finishing a piece of work, suggest "/checkpoint, then /clear".'
 
-state="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/STATE.md"
+start="${CLAUDE_PROJECT_DIR:-$PWD}"
+state="$start/.claude/STATE.md"
+# Several sessions can share one start folder but work on different projects. /checkpoint
+# leaves a pointer per session (.claude/lowflame/session-<id>, the id survives /clear);
+# if this session has one, its state wins over the folder's shared STATE.md.
+key="${CLAUDE_CODE_HOST_SESSION_ID:-$CLAUDE_PID}"
+other=''
+if [ -n "$key" ] && [ -f "$start/.claude/lowflame/session-$key" ]; then
+  IFS= read -r other < "$start/.claude/lowflame/session-$key"
+  other="${other%$'\r'}"
+  [ -f "$other" ] && state="$other" || other=''
+fi
 [ -f "$state" ] || exit 0
 
-printf '\n%s\n' '# Project state (.claude/STATE.md)'
+if [ -n "$other" ]; then
+  proj="${other%/.claude/STATE.md}"
+  proj="${proj%\\.claude\\STATE.md}"
+  printf '\n%s\n' "# Project state ($other)"
+  printf '%s\n' "IMPORTANT: this session's last checkpoint was for the project in $proj. Continue work there (absolute paths)."
+else
+  printf '\n%s\n' '# Project state (.claude/STATE.md)'
+fi
 n=0
 while IFS= read -r line || [ -n "$line" ]; do
   if [ "$n" -ge 40 ]; then

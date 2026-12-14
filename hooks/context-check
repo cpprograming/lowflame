@@ -27,9 +27,16 @@ saved=0
 [ -f "$mark" ] && read -r saved < "$mark"
 [[ $saved =~ ^[0-9]+$ ]] || saved=0
 
+# Tell Claude where this session's pointer goes (see hooks/session-start).
+start="${CLAUDE_PROJECT_DIR:-$PWD}"
+key="${CLAUDE_CODE_HOST_SESSION_ID:-$CLAUDE_PID}"
+ptr=''
+[ -n "$key" ] && ptr=" Also write that STATE.md's absolute path as the only line of ${start//\\//}/.claude/lowflame/session-$key (create the folder)."
+ptr="${ptr//\"/}"
+
 if [ "$saved" -eq 0 ] || [ "$total" -ge $(( saved + step )) ]; then
   printf '%s\n' "$total" > "$mark"
-  printf '{"systemMessage":"lowflame: context is ~%sk tokens. Saving state to .claude/STATE.md, then type /clear.","hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"lowflame: context is ~%sk tokens. Before answering, rewrite .claude/STATE.md in the project (do not append; at most 30 lines; in the language the user works in) with exactly these sections: ## Goal, ## Decisions, ## Open, ## Next step. Keep only what a new session needs to continue, including the current request. Then answer the prompt and end with one line: State saved to .claude/STATE.md, type /clear to start fresh."}}\n' "$k" "$k"
+  printf '{"systemMessage":"lowflame: context is ~%sk tokens. Saving state to .claude/STATE.md, then type /clear.","hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"lowflame: context is ~%sk tokens. Before answering, rewrite .claude/STATE.md in the project you are actually working on (may differ from the start folder; do not append; at most 30 lines; in the language the user works in) with exactly these sections: ## Goal, ## Decisions, ## Open, ## Next step. Keep only what a new session needs to continue, including the current request.%s Then answer the prompt and end with one line: State saved to .claude/STATE.md, type /clear to start fresh."}}\n' "$k" "$k" "$ptr"
 else
   printf '{"systemMessage":"lowflame: context is ~%sk tokens. State was saved at ~%sk, type /clear.","hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"lowflame: context is ~%sk tokens. Answer, then suggest /clear in one line."}}\n' "$k" "$(( (saved + 500) / 1000 ))" "$k"
 fi
